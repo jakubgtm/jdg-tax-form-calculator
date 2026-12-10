@@ -35,6 +35,7 @@ export const DEFAULTS = {
   // --- comparison grid ---
   gridRevenues: [9000, 10000, 11000, 12000, 13000, 14000, 19000, 24000, 29000],
   gridCosts: [10000, 20000, 30000],
+  view: "month",             // "year" or "month" for the breakdown table
 };
 
 // Ryczałt variants (art. 12 ust. 1 ustawy o zryczałtowanym podatku dochodowym).

@@ -58,6 +58,17 @@ th{font-weight:600;color:var(--muted);vertical-align:bottom;background:var(--pap
 th:first-child,td:first-child{text-align:left}
 tbody tr:last-child td{border-bottom:0}
 td.form{font-weight:600}
+.viewtoggle{display:inline-flex;margin:4px 0 10px}
+.viewtoggle button{border-radius:0;font-weight:500}
+.viewtoggle button[aria-pressed=true]{background:var(--form);color:#fff;font-weight:600}
+table.ledger th[scope=row],table.ledger thead th:first-child{position:sticky;left:0;background:var(--sheet);z-index:1}
+table.ledger th[scope=row]{text-align:left;font-weight:400;color:var(--ink);background:transparent;white-space:normal;min-width:220px}
+table.ledger thead th{color:var(--ink);font-weight:600}
+table.ledger tr.section th{text-align:left;background:var(--paper);color:var(--form);font-weight:600;padding-top:12px}
+table.ledger tr.strong th,table.ledger tr.strong td{font-weight:600}
+table.ledger tr.keep th,table.ledger tr.keep td{font-weight:800;font-size:.95rem}
+table.ledger .bestcol{background:rgba(255,224,102,.35)}
+table.ledger thead th.bestcol,table.ledger tr.keep td.bestcol{background:var(--marker)}
 .best td{background:linear-gradient(transparent 12%,var(--marker) 12%,var(--marker) 88%,transparent 88%)}
 td.keep{font-weight:800}
 td.neg{color:var(--loss)}
@@ -150,9 +161,12 @@ ul.sources{font-size:.85rem;padding-left:18px}
   <p class="answer" id="answer" aria-live="polite"></p>
   <p class="answer-sub" id="answerSub"></p>
 
-  <h2>Every factor, for your numbers</h2>
-  <p class="note">Annual amounts in złoty. "Keep" is what is left after costs, PIT, health insurance and social ZUS. The highlighted row keeps the most.</p>
-  <div class="tablewrap"><table id="detail"></table></div>
+  <h2>How each option adds up</h2>
+  <div class="viewtoggle" role="group" aria-label="Show amounts">
+    <button type="button" data-view="year" class="ghost">Per year</button><button type="button" data-view="month" class="ghost">Per month</button>
+  </div>
+  <p class="note" id="detailNote"></p>
+  <div class="tablewrap"><table id="detail" class="ledger"></table></div>
 
   <h2>What you keep per month, across revenue levels</h2>
   <p class="note">At your current costs. Where the lines cross, the best tax form changes.</p>
@@ -240,17 +254,42 @@ function render() {
     + (second ? `That is ${fmt(best.keepMonthly - second.keepMonthly)} zł a month more than ${second.label}. ` : "")
     + (months !== 12 ? `Check the ZUS months: they add up to ${months}, not 12.` : "");
 
-  const cols = [["Form","label"],["Revenue","revenue"],["Costs deducted","costsDeducted"],["Social ZUS","socialZus"],["Income","income"],
-    ["Health","health"],["Health deducted","healthDeducted"],["IKZE","ikze"],["Tax base","taxBase"],["PIT","pit"],
-    ["PIT + health + ZUS","totalPaid"],["Effective rate","effectiveRate"],["Keep per year","keep"],["Keep per month","keepMonthly"]];
-  $("detail").innerHTML = `<thead><tr>${cols.map(([h]) => `<th scope="col">${h}</th>`).join("")}</tr></thead><tbody>` +
-    sorted.map((r) => `<tr class="${r === best ? "best" : ""}">` + cols.map(([, k]) => {
-      if (k === "label") return `<td class="form">${r.label}</td>`;
-      if (k === "effectiveRate") return `<td>${pct(r.effectiveRate)}</td>`;
-      if (k === "ikze") return `<td>${fmt(p.ikzeAnnual)}</td>`;
-      const v = r[k]; const cls = (k === "keep" || k === "keepMonthly" ? "keep " : "") + (v < 0 ? "neg" : "");
-      return `<td class="${cls}">${fmt(v)}</td>`;
-    }).join("") + "</tr>").join("") + "</tbody>";
+  const per = p.view === "month" ? 12 : 1;
+  const m = (x) => x == null ? "—" : fmt(x / per);
+  const ikze = p.ikzeAnnual;
+  const sections = [
+    ["Money in", [
+      ["Revenue", (r) => m(r.revenue), "strong"],
+      ...(per === 1 ? [["Revenue per month", (r) => fmt(r.revenue / 12)]] : []),
+      ["Costs you pay", (r) => m(-r.costsPaid)],
+    ]],
+    ["What lowers your tax", [
+      ["Costs deducted", (r) => r.kind === "ryczalt" ? "not allowed" : m(r.costsDeducted)],
+      ["Social ZUS deducted", (r) => m(r.socialZus)],
+      ["Income (revenue − costs − ZUS)", (r) => m(r.income)],
+      ["Health insurance deducted", (r) => r.kind === "skala" ? "not allowed" : m(r.healthDeducted)],
+      ["IKZE deducted", () => m(ikze)],
+      ["Tax base", (r) => m(r.taxBase), "strong"],
+    ]],
+    ["What you pay", [
+      ["PIT", (r) => m(r.pit)],
+      ["Health insurance", (r) => m(r.health)],
+      ["Social ZUS", (r) => m(r.socialZus)],
+      ["Total", (r) => m(r.totalPaid), "strong"],
+      ["Share of revenue", (r) => pct(r.effectiveRate)],
+    ]],
+    ["What you keep", [
+      ["Left for you", (r) => m(r.keep), "keep"],
+      ["Difference vs the best option", (r) => r === best ? "best" : m(r.keep - best.keep)],
+    ]],
+  ];
+  $("detailNote").textContent = `Amounts per ${p.view === "month" ? "month (yearly totals ÷ 12)" : "year"}, in złoty. The highlighted column keeps the most.`;
+  document.querySelectorAll("[data-view]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.view === (p.view || "year"))));
+  $("detail").innerHTML = `<thead><tr><th scope="col"></th>${sorted.map((r) => `<th scope="col" class="${r === best ? "bestcol" : ""}">${r.label}</th>`).join("")}</tr></thead><tbody>` +
+    sections.map(([title, rws]) => `<tr class="section"><th scope="rowgroup" colspan="${sorted.length + 1}">${title}</th></tr>` +
+      rws.map(([label, fn, cls = ""]) => `<tr class="${cls}"><th scope="row">${label}</th>${sorted.map((r) => {
+        const v = fn(r); return `<td class="${r === best ? "bestcol" : ""}${String(v).startsWith("−") && cls !== "" ? " neg" : ""}">${v}</td>`; }).join("")}</tr>`).join("")
+    ).join("") + "</tbody>";
 
   // matrix
   const names = rows.map((r) => r.label);
@@ -310,8 +349,10 @@ function params() {
 const fmt2 = (x) => { const [i, d] = Math.abs(x).toFixed(2).split("."); return (x < 0 ? "−" : "") + group(i) + "," + d; };
 
 fill(); render();
+document.querySelectorAll("[data-view]").forEach((b) => b.addEventListener("click", () => { p.view = b.dataset.view; try { localStorage.setItem("jdg-tax-form", JSON.stringify(p)); } catch {} render(); }));
 document.querySelector("aside").addEventListener("input", () => { read(); render(); });
-$("reset").addEventListener("click", () => { p = structuredClone(DEFAULTS); localStorage.removeItem("jdg-tax-form"); fill(); render(); toast("Reset to defaults."); });
+$("reset").addEventListener("click", () => { p = structuredClone(DEFAULTS); localStorage.removeItem("jdg-tax-form"); fill(); render();
+document.querySelectorAll("[data-view]").forEach((b) => b.addEventListener("click", () => { p.view = b.dataset.view; try { localStorage.setItem("jdg-tax-form", JSON.stringify(p)); } catch {} render(); })); toast("Reset to defaults."); });
 $("copyLink").addEventListener("click", async () => {
   try { await navigator.clipboard.writeText(location.href); toast("Link copied."); } catch { toast("Copy the address bar to share these settings."); }
 });
