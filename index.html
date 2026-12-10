@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Skala, liniowy or ryczałt? JDG tax form calculator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Public+Sans:ital,wght@0,400;0,500;0,600;0,800;1,400&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#EDF2EE;      /* pale green of a printed tax form */
+  --sheet:#F8FAF8;
+  --ink:#17231C;
+  --muted:#556259;
+  --form:#2D5E46;       /* form-field green */
+  --rule:#C4D3C8;
+  --marker:#FFE066;     /* highlighter */
+  --loss:#A23B2A;
+  --s1:#2D5E46; --s2:#7A5C1E; --s3:#3E5C8A; --s4:#8A3E6B; --s5:#4E7D2F; --s6:#9A4A1F; --s7:#5B5B8F; --s8:#2E7C7C;
+}
+*{box-sizing:border-box}
+html{font-family:"Public Sans",system-ui,sans-serif;color:var(--ink);background:var(--paper);font-size:16px;line-height:1.5}
+body{margin:0}
+.num,td,th,input{font-variant-numeric:tabular-nums}
+a{color:var(--form)}
+:focus-visible{outline:3px solid var(--form);outline-offset:2px}
+.wrap{display:grid;grid-template-columns:340px minmax(0,1fr);min-height:100vh}
+aside{background:var(--sheet);border-right:1px solid var(--rule);padding:28px 24px 40px;position:sticky;top:0;height:100vh;overflow:auto}
+main{padding:36px clamp(20px,4vw,56px) 80px;max-width:1240px}
+h1{font-size:1.05rem;font-weight:800;margin:0 0 4px;letter-spacing:-.01em}
+.sub{color:var(--muted);font-size:.85rem;margin:0 0 20px}
+fieldset{border:0;border-top:1px solid var(--rule);margin:0;padding:16px 0 8px}
+legend{font-weight:600;font-size:.9rem;padding:0 0 6px;color:var(--form)}
+label{display:grid;grid-template-columns:1fr 128px;gap:8px;align-items:center;font-size:.85rem;margin:6px 0}
+label.check{grid-template-columns:20px 1fr;cursor:pointer}
+label small{display:block;color:var(--muted);font-size:.75rem;line-height:1.3;grid-column:1;grid-row:2;margin-top:-6px}
+label:not(.check) input{grid-column:2;grid-row:1 / span 2}
+label.check small{grid-column:auto;grid-row:auto;margin-top:0}
+input[type=number],input[type=text]{width:100%;font:inherit;font-size:.9rem;padding:5px 8px;border:1px solid var(--rule);border-bottom:2px solid var(--form);background:#fff;border-radius:2px;text-align:right}
+input[type=text]{text-align:left}
+input[type=checkbox]{accent-color:var(--form);width:16px;height:16px;margin:0}
+.rates label.check{grid-template-columns:20px 1fr;align-items:start}
+.rates label.check span{font-size:.85rem}
+.btns{display:flex;gap:8px;margin-top:18px;flex-wrap:wrap}
+button{font:inherit;font-size:.85rem;font-weight:600;padding:8px 12px;border:1px solid var(--form);background:var(--form);color:#fff;border-radius:2px;cursor:pointer}
+button.ghost{background:transparent;color:var(--form)}
+.toast{font-size:.8rem;color:var(--form);min-height:1.2em;margin-top:6px}
+
+.answer{font-size:clamp(1.6rem,3vw,2.4rem);line-height:1.15;font-weight:800;letter-spacing:-.02em;max-width:26ch;margin:0 0 10px}
+.answer-sub{color:var(--muted);max-width:70ch;margin:0 0 28px}
+h2{font-size:1.15rem;font-weight:800;margin:44px 0 6px;letter-spacing:-.01em}
+.note{color:var(--muted);font-size:.85rem;max-width:75ch;margin:0 0 14px}
+.tablewrap{overflow-x:auto;background:var(--sheet);border:1px solid var(--rule)}
+table{border-collapse:collapse;width:100%;font-size:.85rem}
+th,td{padding:7px 10px;text-align:right;white-space:nowrap;border-bottom:1px solid var(--rule)}
+th{font-weight:600;color:var(--muted);vertical-align:bottom;background:var(--paper)}
+th:first-child,td:first-child{text-align:left}
+tbody tr:last-child td{border-bottom:0}
+td.form{font-weight:600}
+.best td{background:linear-gradient(transparent 12%,var(--marker) 12%,var(--marker) 88%,transparent 88%)}
+td.keep{font-weight:800}
+td.neg{color:var(--loss)}
+.matrix td.best{background:linear-gradient(transparent 12%,var(--marker) 12%,var(--marker) 88%,transparent 88%);font-weight:800}
+.matrix td.bestname{text-align:left;font-weight:600}
+.matrix tr.group td{border-top:2px solid var(--rule)}
+.chart{background:var(--sheet);border:1px solid var(--rule);padding:12px}
+.chart svg{width:100%;height:auto;display:block}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:.8rem;margin:8px 4px 0}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{display:inline-block;width:18px;height:3px}
+.params{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:0 32px;font-size:.85rem}
+.params div{display:flex;justify-content:space-between;border-bottom:1px solid var(--rule);padding:6px 0;gap:12px}
+.params b{font-weight:600}
+.warn{border-left:4px solid var(--marker);background:var(--sheet);padding:10px 14px;font-size:.85rem;max-width:80ch}
+ul.sources{font-size:.85rem;padding-left:18px}
+@media (max-width:900px){
+  .wrap{grid-template-columns:1fr}
+  aside{position:static;height:auto;border-right:0;border-bottom:1px solid var(--rule)}
+}
+@media (prefers-reduced-motion:no-preference){ .answer{transition:opacity .2s} }
+</style>
+</head>
+<body>
+<div class="wrap">
+<aside>
+  <h1>JDG tax form calculator</h1>
+  <p class="sub">Skala, liniowy or ryczałt. Every field changes the result immediately.</p>
+
+  <fieldset>
+    <legend>Your business</legend>
+    <label>Revenue per month<small>net, without VAT</small><input type="number" id="revenueMonthly" step="100" min="0"></label>
+    <label>Costs per year<small>net business costs</small><input type="number" id="costsAnnual" step="1000" min="0"></label>
+    <label>IKZE per year<small>deductible on every form</small><input type="number" id="ikzeAnnual" step="500" min="0"></label>
+  </fieldset>
+
+  <fieldset class="rates">
+    <legend>Ryczałt rates to compare</legend>
+    <div id="rateBoxes"></div>
+    <label>Custom rate, %<small>0 = off</small><input type="number" id="customRyczalt" step="0.5" min="0" max="17"></label>
+  </fieldset>
+
+  <fieldset>
+    <legend>Social ZUS</legend>
+    <label>Months on ulga na start<small>no social ZUS</small><input type="number" id="zusMonthsStart" min="0" max="12"></label>
+    <label>Months on preferential<input type="number" id="zusMonthsPreferential" min="0" max="12"></label>
+    <label>Months on full ZUS<input type="number" id="zusMonthsFull" min="0" max="12"></label>
+    <label>Preferential base, zł<input type="number" id="zusBasePreferential" step="0.01"></label>
+    <label>Full base, zł<input type="number" id="zusBaseFull" step="0.01"></label>
+    <label class="check"><input type="checkbox" id="zusSickness"><span>Voluntary sickness insurance (2,45%)</span></label>
+  </fieldset>
+
+  <fieldset>
+    <legend>Health insurance</legend>
+    <label>Minimum, January contribution<input type="number" id="healthMinJanuary" step="0.01"></label>
+    <label>Minimum, February–December<input type="number" id="healthMinFebDec" step="0.01"></label>
+    <label>Skala rate<small>share of income</small><input type="number" id="healthRateSkala" step="0.001"></label>
+    <label>Liniowy rate<input type="number" id="healthRateLiniowy" step="0.001"></label>
+    <label>Liniowy deduction cap per year<input type="number" id="liniowyHealthCap" step="100"></label>
+    <label>Ryczałt monthly, revenue ≤ 60 000<input type="number" id="rh0" step="0.01"></label>
+    <label>Ryczałt monthly, 60 000–300 000<input type="number" id="rh1" step="0.01"></label>
+    <label>Ryczałt monthly, &gt; 300 000<input type="number" id="rh2" step="0.01"></label>
+  </fieldset>
+
+  <fieldset>
+    <legend>Skala and liniowy</legend>
+    <label>Skala threshold<input type="number" id="skalaThreshold" step="1000"></label>
+    <label>Skala lower rate<input type="number" id="skalaLow" step="0.01"></label>
+    <label>Skala higher rate<input type="number" id="skalaHigh" step="0.01"></label>
+    <label>Tax-reducing amount<small>30 000 × 12%</small><input type="number" id="skalaReducing" step="100"></label>
+    <label>Liniowy rate<input type="number" id="liniowyRate" step="0.01"></label>
+    <label class="check"><input type="checkbox" id="jointFiling"><span>Joint filing with spouse (skala only)</span></label>
+    <label>Spouse's taxable income per year<input type="number" id="spouseIncome" step="1000" min="0"></label>
+  </fieldset>
+
+  <fieldset>
+    <legend>Comparison grid</legend>
+    <label>Revenues per month<small>comma separated</small><input type="text" id="gridRevenues"></label>
+    <label>Costs per year<small>comma separated</small><input type="text" id="gridCosts"></label>
+  </fieldset>
+
+  <div class="btns">
+    <button id="copyLink">Copy link to these settings</button>
+    <button id="reset" class="ghost">Reset to defaults</button>
+  </div>
+  <div class="toast" id="toast" role="status"></div>
+</aside>
+
+<main>
+  <p class="answer" id="answer" aria-live="polite"></p>
+  <p class="answer-sub" id="answerSub"></p>
+
+  <h2>Every factor, for your numbers</h2>
+  <p class="note">Annual amounts in złoty. "Keep" is what is left after costs, PIT, health insurance and social ZUS. The highlighted row keeps the most.</p>
+  <div class="tablewrap"><table id="detail"></table></div>
+
+  <h2>What you keep per month, across revenue levels</h2>
+  <p class="note">At your current costs. Where the lines cross, the best tax form changes.</p>
+  <div class="chart"><svg id="chart" viewBox="0 0 900 380" role="img" aria-label="Monthly amount kept for each tax form as revenue grows"></svg><div class="legend" id="legend"></div></div>
+
+  <h2>Comparison grid</h2>
+  <p class="note">What you keep per month for each revenue and cost combination in the grid settings. The best form in each row is highlighted.</p>
+  <div class="tablewrap"><table class="matrix" id="matrix"></table></div>
+
+  <h2>Assumptions</h2>
+  <div class="params" id="params"></div>
+  <h2>How each form is calculated</h2>
+  <div class="note">
+    <p><b>Skala.</b> Income = revenue − costs − social ZUS. PIT = 12% up to the threshold, 32% above, minus the tax-reducing amount. Health = 9% of income, at least the minimum, and not deductible.</p>
+    <p><b>Liniowy.</b> Same income. Health = 4,9% of income, at least the minimum, deductible up to the annual cap. PIT = 19% of income minus deducted health. No tax-free amount.</p>
+    <p><b>Ryczałt.</b> Costs are not deductible. Tax base = revenue − social ZUS − 50% of health paid. PIT = rate × tax base. Health is a fixed monthly amount set by the revenue band (revenue minus social ZUS).</p>
+    <p>Tax bases and tax are rounded to full złoty. VAT is the same under every form, so it is left out. Health and PIT are calculated for the whole year; monthly advances add up to the same total after the annual return.</p>
+  </div>
+  <div class="warn">Estimates for planning, not tax advice. Your ryczałt rate depends on how your service is classified (PKWiU), not on what you pick here. Check the 2027 values marked in the assumptions before deciding, and confirm with your accountant.</div>
+  <h2>Sources</h2>
+  <ul class="sources">
+    <li><a href="https://api.sejm.gov.pl/eli/acts/DU/2024/776/text.html">Ustawa o zryczałtowanym podatku dochodowym, art. 12 (ryczałt rates)</a></li>
+    <li><a href="https://saldopartner.pl/poradnik/skladki-zus-2027/">Składki ZUS 2027: preferential base 1 485 zł, minimum wage 4 950 zł</a></li>
+    <li><a href="https://bezksefu.pl/blog/skladka-zdrowotna-2027">Składka zdrowotna 2027: minimum 445,50 zł, ryczałt bands</a></li>
+    <li><a href="https://norman.finance/pl/blog/skladki-zus">Składki ZUS 2027: full ZUS base</a></li>
+  </ul>
+</main>
+</div>
+
+<script type="module">
+import { DEFAULTS, RYCZALT_VARIANTS, compareAll, socialZus } from "./calc.js";
+
+const group = (s) => s.replace(/\B(?=(\d{3})+(?!\d))/g, "\u202F");
+const fmt = (x) => x == null ? "—" : (x < 0 ? "−" : "") + group(String(Math.abs(Math.round(x))));
+const pct = (x) => (x * 100).toLocaleString("pl-PL", { maximumFractionDigits: 1 }) + "%";
+const $ = (id) => document.getElementById(id);
+const NUM = ["revenueMonthly","costsAnnual","ikzeAnnual","customRyczalt","zusMonthsStart","zusMonthsPreferential","zusMonthsFull",
+  "zusBasePreferential","zusBaseFull","healthMinJanuary","healthMinFebDec","healthRateSkala","healthRateLiniowy","liniowyHealthCap",
+  "skalaThreshold","skalaLow","skalaHigh","skalaReducing","liniowyRate","spouseIncome"];
+const BOOL = ["zusSickness","jointFiling"];
+const COLORS = ["var(--s1)","var(--s2)","var(--s3)","var(--s4)","var(--s5)","var(--s6)","var(--s7)","var(--s8)","#555","#333","#777","#999"];
+
+// rate checkboxes
+const RATE_ORDER = ["2","3","5.5","8.5","8.5s","10","12","14","15","17"];
+$("rateBoxes").innerHTML = RATE_ORDER.map((k) => [k, RYCZALT_VARIANTS[k]]).map(([k, v]) =>
+  `<label class="check"><input type="checkbox" data-rate="${k}"><span><b>${v.label}</b><small>${v.desc}</small></span></label>`).join("");
+
+function load() {
+  try {
+    if (location.hash.length > 1) return { ...DEFAULTS, ...JSON.parse(decodeURIComponent(atob(location.hash.slice(1)))) };
+  } catch {}
+  try { const s = localStorage.getItem("jdg-tax-form"); if (s) return { ...DEFAULTS, ...JSON.parse(s) }; } catch {}
+  return structuredClone(DEFAULTS);
+}
+let p = load();
+
+function fill() {
+  NUM.forEach((k) => $(k).value = p[k]);
+  BOOL.forEach((k) => $(k).checked = p[k]);
+  p.ryczaltHealthMonthly.forEach((v, i) => $("rh" + i).value = v);
+  document.querySelectorAll("[data-rate]").forEach((c) => c.checked = p.ryczaltRates.includes(c.dataset.rate));
+  $("gridRevenues").value = p.gridRevenues.join(", ");
+  $("gridCosts").value = p.gridCosts.join(", ");
+}
+const list = (s) => s.split(/[,;\s]+/).map((x) => Number(x.replace(/\s/g, ""))).filter((x) => Number.isFinite(x) && x >= 0);
+
+function read() {
+  NUM.forEach((k) => { const v = parseFloat($(k).value); p[k] = Number.isFinite(v) ? v : DEFAULTS[k]; });
+  BOOL.forEach((k) => p[k] = $(k).checked);
+  p.ryczaltHealthMonthly = [0, 1, 2].map((i) => parseFloat($("rh" + i).value) || 0);
+  p.ryczaltRates = [...document.querySelectorAll("[data-rate]:checked")].map((c) => c.dataset.rate);
+  p.gridRevenues = list($("gridRevenues").value);
+  p.gridCosts = list($("gridCosts").value);
+  try { localStorage.setItem("jdg-tax-form", JSON.stringify(p)); } catch {}
+}
+
+function render() {
+  const months = p.zusMonthsStart + p.zusMonthsPreferential + p.zusMonthsFull;
+  const R = p.revenueMonthly * 12, K = p.costsAnnual;
+  const { rows, best } = compareAll(p, R, K);
+  const sorted = [...rows].sort((a, b) => b.keep - a.keep);
+  const second = sorted[1];
+  $("answer").textContent = `${best.label} leaves you the most: ${fmt(best.keepMonthly)} zł a month.`;
+  $("answerSub").textContent = `At ${fmt(p.revenueMonthly)} zł revenue a month and ${fmt(K)} zł costs a year. `
+    + (second ? `That is ${fmt(best.keepMonthly - second.keepMonthly)} zł a month more than ${second.label}. ` : "")
+    + (months !== 12 ? `Check the ZUS months: they add up to ${months}, not 12.` : "");
+
+  const cols = [["Form","label"],["Revenue","revenue"],["Costs deducted","costsDeducted"],["Social ZUS","socialZus"],["Income","income"],
+    ["Health","health"],["Health deducted","healthDeducted"],["IKZE","ikze"],["Tax base","taxBase"],["PIT","pit"],
+    ["PIT + health + ZUS","totalPaid"],["Effective rate","effectiveRate"],["Keep per year","keep"],["Keep per month","keepMonthly"]];
+  $("detail").innerHTML = `<thead><tr>${cols.map(([h]) => `<th scope="col">${h}</th>`).join("")}</tr></thead><tbody>` +
+    sorted.map((r) => `<tr class="${r === best ? "best" : ""}">` + cols.map(([, k]) => {
+      if (k === "label") return `<td class="form">${r.label}</td>`;
+      if (k === "effectiveRate") return `<td>${pct(r.effectiveRate)}</td>`;
+      if (k === "ikze") return `<td>${fmt(p.ikzeAnnual)}</td>`;
+      const v = r[k]; const cls = (k === "keep" || k === "keepMonthly" ? "keep " : "") + (v < 0 ? "neg" : "");
+      return `<td class="${cls}">${fmt(v)}</td>`;
+    }).join("") + "</tr>").join("") + "</tbody>";
+
+  // matrix
+  const names = rows.map((r) => r.label);
+  let html = `<thead><tr><th scope="col">Revenue / month</th><th scope="col">Costs / year</th>${names.map((n) => `<th scope="col">${n}</th>`).join("")}<th scope="col">Best</th></tr></thead><tbody>`;
+  for (const rev of p.gridRevenues) {
+    p.gridCosts.forEach((c, i) => {
+      const res = compareAll(p, rev * 12, c);
+      html += `<tr class="${i === 0 ? "group" : ""}"><td>${fmt(rev)}</td><td>${fmt(c)}</td>` +
+        res.rows.map((r) => `<td class="${r === res.best ? "best" : ""}${r.keep < 0 ? " neg" : ""}">${fmt(r.keepMonthly)}</td>`).join("") +
+        `<td class="bestname">${res.best.label}</td></tr>`;
+    });
+  }
+  $("matrix").innerHTML = html + "</tbody>";
+
+  chart(names);
+  params();
+  history.replaceState(null, "", "#" + btoa(encodeURIComponent(JSON.stringify(p))));
+}
+
+function chart(names) {
+  const W = 900, H = 380, L = 64, Rm = 16, T = 16, B = 44;
+  const lo = 5000, hi = Math.max(40000, Math.ceil(p.revenueMonthly * 1.5 / 5000) * 5000), step = 250;
+  const xs = []; for (let m = lo; m <= hi; m += step) xs.push(m);
+  const series = names.map(() => []);
+  xs.forEach((m) => compareAll(p, m * 12, p.costsAnnual).rows.forEach((r, i) => series[i].push(r.keepMonthly)));
+  const all = series.flat(); const ymin = Math.min(0, ...all), ymax = Math.max(...all);
+  const yTop = Math.ceil(ymax / 5000) * 5000, yBot = Math.floor(ymin / 5000) * 5000;
+  const X = (m) => L + (m - lo) / (hi - lo) * (W - L - Rm);
+  const Y = (v) => T + (yTop - v) / (yTop - yBot) * (H - T - B);
+  let s = "";
+  for (let v = yBot; v <= yTop; v += 5000) s += `<line x1="${L}" x2="${W - Rm}" y1="${Y(v)}" y2="${Y(v)}" stroke="#C4D3C8"/><text x="${L - 8}" y="${Y(v) + 4}" text-anchor="end" font-size="15" fill="#556259">${fmt(v)}</text>`;
+  for (let m = lo; m <= hi; m += 5000) s += `<text x="${X(m)}" y="${H - 22}" text-anchor="middle" font-size="15" fill="#556259">${fmt(m)}</text>`;
+  s += `<text x="${(L + W) / 2}" y="${H - 4}" text-anchor="middle" font-size="15" fill="#556259">Revenue per month, zł</text>`;
+  s += `<line x1="${X(p.revenueMonthly)}" x2="${X(p.revenueMonthly)}" y1="${T}" y2="${H - B}" stroke="#17231C" stroke-dasharray="3 4"/>`;
+  s += `<text x="${X(p.revenueMonthly) + 6}" y="${T + 12}" font-size="15" fill="#17231C">you</text>`;
+  series.forEach((ys, i) => {
+    s += `<polyline fill="none" stroke="${COLORS[i]}" stroke-width="2.2" points="${ys.map((v, j) => `${X(xs[j]).toFixed(1)},${Y(v).toFixed(1)}`).join(" ")}"/>`;
+  });
+  $("chart").innerHTML = s;
+  $("legend").innerHTML = names.map((n, i) => `<span><i style="background:${COLORS[i]}"></i>${n}</span>`).join("");
+}
+
+function params() {
+  const z = socialZus(p);
+  const items = [
+    ["Social ZUS, preferential, per month", fmt2(z.prefMonthly)],
+    ["Social ZUS, full, per month", fmt2(z.fullMonthly)],
+    ["Social ZUS for the year", fmt2(z.total)],
+    ["Minimum wage 2027", "4 950,00 (Dz.U. 2026 poz. 1213)"],
+    ["Health minimum, skala and liniowy", `${fmt2(p.healthMinJanuary)} in January, ${fmt2(p.healthMinFebDec)} from February`],
+    ["Ryczałt health amounts", "2026 values; 2027 values follow GUS Q4 2026 average wage, published January 2027"],
+    ["Liniowy health deduction cap", fmt2(p.liniowyHealthCap) + " (reported for 2027, verify)"],
+    ["Full ZUS base", fmt2(p.zusBaseFull) + " (budget forecast, verify)"],
+  ];
+  $("params").innerHTML = items.map(([a, b]) => `<div><span>${a}</span><b>${b}</b></div>`).join("");
+}
+const fmt2 = (x) => { const [i, d] = Math.abs(x).toFixed(2).split("."); return (x < 0 ? "−" : "") + group(i) + "," + d; };
+
+fill(); render();
+document.querySelector("aside").addEventListener("input", () => { read(); render(); });
+$("reset").addEventListener("click", () => { p = structuredClone(DEFAULTS); localStorage.removeItem("jdg-tax-form"); fill(); render(); toast("Reset to defaults."); });
+$("copyLink").addEventListener("click", async () => {
+  try { await navigator.clipboard.writeText(location.href); toast("Link copied."); } catch { toast("Copy the address bar to share these settings."); }
+});
+function toast(t) { $("toast").textContent = t; setTimeout(() => $("toast").textContent = "", 2500); }
+</script>
+</body>
+</html>
